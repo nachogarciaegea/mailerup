@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Save, Send, CheckCircle2, AlertCircle, Database, Key, Copy, Trash2 } from 'lucide-react'
 import api from '../api'
 import DnsSetupBlock from '../components/DnsSetupBlock.jsx'
+import ZonasSettings from '../components/ZonasSettings.jsx'
 
 export default function Settings() {
   const [me, setMe] = useState(null)
@@ -185,6 +186,8 @@ export default function Settings() {
           </div>
         </div>
       </section>
+
+      <ZonasSettings />
 
       {isAdmin && (
       <section className="card p-6 space-y-4">

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth.jsx'
+import { ZonaProvider } from './zona.jsx'
 import Login from './pages/Login.jsx'
 import Layout from './pages/Layout.jsx'
 import Subscribers from './pages/Subscribers.jsx'
@@ -34,7 +35,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route element={<RequireAuth><Layout /></RequireAuth>}>
+          <Route element={<RequireAuth><ZonaProvider><Layout /></ZonaProvider></RequireAuth>}>
             <Route path="/" element={<Navigate to="/subscribers" replace />} />
             <Route path="/subscribers" element={<Subscribers />} />
             <Route path="/campaigns" element={<Campaigns />} />

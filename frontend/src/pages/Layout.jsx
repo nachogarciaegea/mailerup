@@ -4,6 +4,7 @@ import { Users, Megaphone, BarChart3, Activity, Settings as SettingsIcon, Shield
 import { useAuth } from '../auth.jsx'
 import { REPO_URL } from '../repo.js'
 import GithubMark from '../components/GithubMark.jsx'
+import ZonaSelector from '../components/ZonaSelector.jsx'
 
 const baseItems = [
   { to: '/subscribers', label: 'Suscriptores', icon: Users },
@@ -69,6 +70,7 @@ export default function Layout() {
             <X className="h-5 w-5" />
           </button>
         </div>
+        <ZonaSelector />
         <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto p-3 space-y-1">
           {items.map((it) => (
             <NavLink

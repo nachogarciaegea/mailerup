@@ -1,8 +1,20 @@
 import axios from 'axios'
+import { getZonaActivaId } from './zonaActiva'
 
 const api = axios.create({ baseURL: '/api', withCredentials: true })
 
-// No request interceptor needed — HttpOnly cookies are sent automatically by the browser
+// Autenticación: las cookies HttpOnly las manda el navegador solo.
+// Zona activa: se añade como `?zona=` a cada petición para que el backend sepa
+// sobre qué proyecto de newsletter opera, sin tener que tocar cada página.
+// Se excluye /zonas/ (la propia lista de zonas no está acotada a una zona).
+api.interceptors.request.use((config) => {
+  const zona = getZonaActivaId()
+  const url = config.url || ''
+  if (zona && !url.startsWith('/zonas')) {
+    config.params = { zona, ...(config.params || {}) }
+  }
+  return config
+})
 
 let refreshing = null
 api.interceptors.response.use(
