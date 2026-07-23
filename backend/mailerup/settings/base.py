@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "django_celery_results",
     # local
     "apps.accounts",
+    "apps.zonas",
     "apps.subscribers",
     "apps.campaigns",
     "apps.analytics",

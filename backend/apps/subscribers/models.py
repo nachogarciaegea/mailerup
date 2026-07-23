@@ -5,6 +5,12 @@ from django.db import models
 
 class SubscriberList(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lists")
+    # Zona (proyecto de newsletter) a la que pertenece el grupo. Nullable en
+    # este release para poder migrar los datos existentes sin cortes.
+    zona = models.ForeignKey(
+        "zonas.Zona", on_delete=models.CASCADE, related_name="lists",
+        null=True, blank=True,
+    )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

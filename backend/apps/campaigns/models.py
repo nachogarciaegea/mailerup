@@ -47,6 +47,12 @@ class Campaign(models.Model):
     ]
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='campaigns')
+    # Zona (proyecto de newsletter) a la que pertenece la campaña. Nullable en
+    # este release para poder migrar los datos existentes sin cortes.
+    zona = models.ForeignKey(
+        'zonas.Zona', on_delete=models.CASCADE, related_name='campaigns',
+        null=True, blank=True,
+    )
     name = models.CharField(max_length=250)
     subject = models.CharField(max_length=250)
     preview_text = models.CharField(max_length=250, blank=True)

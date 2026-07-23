@@ -6,6 +6,12 @@ from django.conf import settings
 class SubscriptionForm(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscription_forms")
+    # Zona (proyecto de newsletter) a la que pertenece el formulario. Nullable
+    # en este release para migrar los datos existentes sin cortes.
+    zona = models.ForeignKey(
+        "zonas.Zona", on_delete=models.CASCADE, related_name="subscription_forms",
+        null=True, blank=True,
+    )
     name = models.CharField(max_length=200)          # nombre interno
     title = models.CharField(max_length=200, default="Suscríbete a nuestra newsletter")
     description = models.TextField(blank=True)

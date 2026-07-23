@@ -7,6 +7,12 @@ class Automation(models.Model):
     """Una secuencia de emails asociada a un formulario de suscripción."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="automations")
+    # Zona (proyecto de newsletter) a la que pertenece la automatización.
+    # Nullable en este release para migrar los datos existentes sin cortes.
+    zona = models.ForeignKey(
+        "zonas.Zona", on_delete=models.CASCADE, related_name="automations",
+        null=True, blank=True,
+    )
     name = models.CharField(max_length=200)
     # FK al formulario — nullable para permitir crearla antes que el formulario
     form = models.OneToOneField(
