@@ -167,12 +167,16 @@ class SubscriptionFormViewSet(viewsets.ModelViewSet):
     serializer_class = SubscriptionFormSerializer
 
     def get_queryset(self):
-        from apps.accounts.serializers import get_admin_user
-        return SubscriptionForm.objects.filter(user=get_admin_user() or self.request.user)
+        from apps.zonas.utils import get_owner, get_zona_activa
+        owner = get_owner(self.request)
+        return SubscriptionForm.objects.filter(
+            user=owner, zona=get_zona_activa(self.request, owner)
+        )
 
     def perform_create(self, serializer):
-        from apps.accounts.serializers import get_admin_user
-        serializer.save(user=get_admin_user() or self.request.user)
+        from apps.zonas.utils import get_owner, get_zona_activa
+        owner = get_owner(self.request)
+        serializer.save(user=owner, zona=get_zona_activa(self.request, owner))
 
     @action(detail=True, methods=["get"])
     def embed(self, request, pk=None):

@@ -30,6 +30,7 @@ urlpatterns = [
     # External API-key endpoint: crea suscriptores con Authorization: Bearer <key>
     path('api/public/subscribers/', PublicAddSubscriberView.as_view(), name='public-add-subscriber'),
     # Apps
+    path('api/zonas/', include('apps.zonas.urls')),
     path('api/subscribers/', include('apps.subscribers.urls')),
     path('api/campaigns/', include('apps.campaigns.urls')),
     path('api/analytics/', include('apps.analytics.urls')),

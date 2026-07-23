@@ -19,41 +19,54 @@ from apps.accounts.serializers import get_admin_user
 logger = logging.getLogger(__name__)
 
 
-def _get_or_create_default_list(user):
+def _get_or_create_default_list(user, zona=None):
+    """Grupo por defecto del propietario dentro de la zona indicada."""
     from apps.accounts.serializers import get_admin_user
+    from apps.zonas.utils import get_or_create_default_zona
     shared = get_admin_user() or user
-    lst = SubscriberList.objects.filter(user=shared).order_by("created_at").first()
+    zona = zona or get_or_create_default_zona(shared)
+    lst = (
+        SubscriberList.objects.filter(user=shared, zona=zona)
+        .order_by("created_at")
+        .first()
+    )
     if lst:
         return lst
-    return SubscriberList.objects.create(user=shared, name="Mi newsletter")
+    return SubscriberList.objects.create(user=shared, zona=zona, name="Mi newsletter")
 
 
-def _resolve_list(list_id, shared):
-    """Devuelve el grupo (SubscriberList) `list_id` si pertenece a `shared`;
-    si no se indica o no existe, cae al grupo por defecto."""
+def _resolve_list(list_id, shared, zona=None):
+    """Devuelve el grupo (SubscriberList) `list_id` si pertenece a `shared` y a
+    la zona activa; si no se indica o no existe, cae al grupo por defecto."""
     if list_id:
-        lst = SubscriberList.objects.filter(pk=list_id, user=shared).first()
+        qs = SubscriberList.objects.filter(pk=list_id, user=shared)
+        if zona is not None:
+            qs = qs.filter(zona=zona)
+        lst = qs.first()
         if lst:
             return lst
-    return _get_or_create_default_list(shared)
+    return _get_or_create_default_list(shared, zona)
 
 
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def groups(request):
-    """Lista (GET) o crea (POST) grupos de suscriptores del usuario."""
+    """Lista (GET) o crea (POST) grupos de suscriptores de la zona activa."""
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
+    zona = get_zona_activa(request, shared)
     if request.method == "POST":
         name = (request.data.get("name") or "").strip()
         if not name:
             return Response({"detail": "El nombre del grupo es obligatorio."}, status=400)
         lst = SubscriberList.objects.create(
             user=shared,
+            zona=zona,
             name=name[:200],
             description=(request.data.get("description") or "")[:2000],
         )
         return Response(SubscriberListSerializer(lst).data, status=201)
-    qs = SubscriberList.objects.filter(user=shared).order_by("created_at")
+    qs = SubscriberList.objects.filter(user=shared, zona=zona).order_by("created_at")
     return Response(SubscriberListSerializer(qs, many=True).data)
 
 
@@ -62,14 +75,16 @@ def groups(request):
 def group_detail(request, pk):
     """Renombra (PATCH) o elimina (DELETE) un grupo. Al eliminar se borran sus
     suscriptores (cascade). Siempre debe quedar al menos un grupo."""
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
+    zona = get_zona_activa(request, shared)
     try:
-        lst = SubscriberList.objects.get(pk=pk, user=shared)
+        lst = SubscriberList.objects.get(pk=pk, user=shared, zona=zona)
     except SubscriberList.DoesNotExist:
         return Response({"detail": "Grupo no encontrado."}, status=404)
 
     if request.method == "DELETE":
-        if SubscriberList.objects.filter(user=shared).count() <= 1:
+        if SubscriberList.objects.filter(user=shared, zona=zona).count() <= 1:
             return Response(
                 {"detail": "No puedes eliminar el único grupo que tienes."}, status=400
             )
@@ -90,14 +105,19 @@ def group_detail(request, pk):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def all_subscribers(request):
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
+    zona = get_zona_activa(request, shared)
 
-    # Ámbito: ?list=<id> filtra por un grupo; sin él, agrega TODOS los grupos.
+    # Ámbito: ?list=<id> filtra por un grupo; sin él, agrega todos los grupos
+    # de la zona activa (nunca los de otras zonas).
     list_id = request.query_params.get("list")
     selected = None
-    base = Subscriber.objects.filter(list__user=shared)
+    base = Subscriber.objects.filter(list__user=shared, list__zona=zona)
     if list_id:
-        selected = SubscriberList.objects.filter(pk=list_id, user=shared).first()
+        selected = SubscriberList.objects.filter(
+            pk=list_id, user=shared, zona=zona
+        ).first()
         if selected:
             base = base.filter(list=selected)
 
@@ -154,11 +174,15 @@ def all_subscribers(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def export_all(request):
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
+    zona = get_zona_activa(request, shared)
     list_id = request.query_params.get("list")
-    qs = Subscriber.objects.filter(list__user=shared)
+    qs = Subscriber.objects.filter(list__user=shared, list__zona=zona)
     if list_id:
-        selected = SubscriberList.objects.filter(pk=list_id, user=shared).first()
+        selected = SubscriberList.objects.filter(
+            pk=list_id, user=shared, zona=zona
+        ).first()
         if selected:
             qs = qs.filter(list=selected)
     return _csv_response(qs, "subscribers.csv")
@@ -279,8 +303,13 @@ def import_subscribers(lst, csv_data):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def import_all(request):
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
-    lst = _resolve_list(request.data.get("list") or request.query_params.get("list"), shared)
+    lst = _resolve_list(
+        request.data.get("list") or request.query_params.get("list"),
+        shared,
+        get_zona_activa(request, shared),
+    )
     csv_data = request.data.get("csv_data") or ""
     if not csv_data and request.FILES.get("file"):
         csv_data = request.FILES["file"].read().decode("utf-8-sig", errors="ignore")
@@ -313,8 +342,11 @@ def subscriber_detail(request, pk):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def add_subscriber(request):
+    from apps.zonas.utils import get_zona_activa
     shared = get_admin_user() or request.user
-    lst = _resolve_list(request.data.get("list"), shared)
+    lst = _resolve_list(
+        request.data.get("list"), shared, get_zona_activa(request, shared)
+    )
     email = (request.data.get("email") or "").strip().lower()
     if not email:
         return Response({"detail": "email requerido"}, status=400)
@@ -434,7 +466,11 @@ def low_engagement(request):
     except (ValueError, TypeError):
         threshold = 25
 
-    lst = _get_or_create_default_list(request.user)
+    from apps.zonas.utils import get_zona_activa
+    shared_owner = get_admin_user() or request.user
+    lst = _get_or_create_default_list(
+        request.user, get_zona_activa(request, shared_owner)
+    )
 
     # Annotate each active subscriber with:
     #   sends_count — number of distinct campaigns sent to this subscriber
@@ -511,7 +547,13 @@ def move_subscribers(request):
     if len(ids) > 500:
         return Response({"detail": "Máximo 500 IDs por petición"}, status=400)
 
-    target = SubscriberList.objects.filter(pk=target_id, user=shared).first()
+    from apps.zonas.utils import get_zona_activa
+    zona = get_zona_activa(request, shared)
+    # El grupo destino debe estar en la misma zona: mover suscriptores entre
+    # zonas rompería el aislamiento entre proyectos de newsletter.
+    target = SubscriberList.objects.filter(
+        pk=target_id, user=shared, zona=zona
+    ).first()
     if not target:
         return Response({"detail": "Grupo destino no válido"}, status=400)
 

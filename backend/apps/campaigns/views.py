@@ -25,8 +25,11 @@ def _ensure_list(campaign, user):
 
 class CampaignViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
-        from apps.accounts.serializers import get_admin_user
-        return Campaign.objects.filter(user=get_admin_user() or self.request.user)
+        from apps.zonas.utils import get_owner, get_zona_activa
+        owner = get_owner(self.request)
+        return Campaign.objects.filter(
+            user=owner, zona=get_zona_activa(self.request, owner)
+        )
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -34,8 +37,16 @@ class CampaignViewSet(viewsets.ModelViewSet):
         return CampaignSerializer
 
     def perform_create(self, serializer):
-        from apps.accounts.serializers import get_admin_user
-        serializer.save(user=get_admin_user() or self.request.user)
+        from apps.zonas.utils import get_owner, get_zona_activa
+        owner = get_owner(self.request)
+        zona = get_zona_activa(self.request, owner)
+        # El remitente de la zona actúa como valor por defecto de la campaña.
+        extra = {}
+        if not serializer.validated_data.get("from_name"):
+            extra["from_name"] = zona.from_name
+        if not serializer.validated_data.get("from_email"):
+            extra["from_email"] = zona.from_email
+        serializer.save(user=owner, zona=zona, **extra)
 
     @action(detail=True, methods=["post"])
     def send(self, request, pk=None):
