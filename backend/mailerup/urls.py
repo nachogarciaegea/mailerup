@@ -8,6 +8,7 @@ from apps.analytics.views import (
 from apps.forms.views import SubscribeView, VerifySubscriptionView
 from apps.campaigns.views import serve_resource
 from apps.subscribers.views import PublicAddSubscriberView
+from apps.integrations.views import TransactionalSendView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -29,6 +30,7 @@ urlpatterns = [
     path('api/auth/', include('apps.accounts.urls')),
     # External API-key endpoint: crea suscriptores con Authorization: Bearer <key>
     path('api/public/subscribers/', PublicAddSubscriberView.as_view(), name='public-add-subscriber'),
+    path('api/transactional/send/', TransactionalSendView.as_view(), name='transactional-send'),
     # Apps
     path('api/subscribers/', include('apps.subscribers.urls')),
     path('api/campaigns/', include('apps.campaigns.urls')),

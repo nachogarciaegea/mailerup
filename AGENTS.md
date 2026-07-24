@@ -36,7 +36,7 @@ docker compose exec web python manage.py createsuperuser
 | `campaigns`    | CRUD campañas, send/schedule/duplicate, scheduler thread, personalización    |
 | `analytics`    | Tracking open/click (campañas y automatizaciones) + unsubscribe firmado, KPIs|
 | `automations`  | Secuencias por formulario: pasos, enrolamientos, envíos y métricas por paso  |
-| `integrations` | `SMTPSender`, `BrevoSender`, `SendGridSender`, `NullSender`                  |
+| `integrations` | `SMTPSender`, `BrevoSender`, `SendGridSender`, `NullSender` + `POST /api/transactional/send/` (correo suelto por API key, para apps externas sin salida SMTP) |
 | `forms`        | Formularios de suscripción (label `subscription_forms`) + verificación       |
 
 ## Reglas que respetar
