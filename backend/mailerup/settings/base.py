@@ -109,6 +109,7 @@ REST_FRAMEWORK = {
         "subscribe": "30/min",        # frena abuso del formulario público de alta
         "api_subscribe": "60/min",    # alta vía API key externa, por key
         "api_subscribe_ip": "120/min",  # tope por IP (pre-auth) del endpoint por-key
+        "api_transactional": "30/min",  # envío transaccional externo (magic-link, reset), por key
     },
 }
 
