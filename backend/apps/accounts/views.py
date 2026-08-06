@@ -1,15 +1,19 @@
 import os
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.http import FileResponse, Http404
 from django.utils.text import slugify
 from rest_framework import generics, permissions, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .authentication import ApiKeyAuthentication
 from .models import ApiKey
 from .serializers import (
     UserSerializer, ChangePasswordSerializer, AdminUserSerializer, ApiKeySerializer,
@@ -421,6 +425,75 @@ def test_email(request):
     if warning:
         payload["warning"] = warning
     return Response(payload)
+
+
+# --- External transactional email (Bearer API key) --------------------------
+
+class _ApiKeyTransactionalThrottle(SimpleRateThrottle):
+    """Límite por API key para el envío transaccional externo (magic-link,
+    reset de contraseña de apps de terceros como onepage). Aísla cada
+    integración por request.auth, igual que _ApiKeyThrottle en
+    subscribers/views.py pero con su propio scope."""
+
+    scope = "api_transactional"
+
+    def get_cache_key(self, request, view):
+        key = getattr(request, "auth", None)
+        if key is None or getattr(key, "pk", None) is None:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": str(key.pk)}
+
+
+class TransactionalSendView(APIView):
+    """Envío de un email transaccional puntual (no ligado a una campaña ni a
+    un suscriptor) para apps externas autenticadas por API key (Authorization:
+    Bearer <key>). Usa el proveedor de correo ya configurado del admin
+    compartido (get_sender), igual que el botón "Enviar prueba" de Ajustes."""
+
+    authentication_classes = [ApiKeyAuthentication]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [_ApiKeyTransactionalThrottle]
+
+    def post(self, request):
+        to_addr = (request.data.get("to") or "").strip().lower()
+        subject = (request.data.get("subject") or "").strip()
+        html = request.data.get("html") or ""
+
+        if not to_addr or not subject or not html:
+            return Response({"detail": "to, subject y html son obligatorios."}, status=400)
+        try:
+            validate_email(to_addr)
+        except ValidationError:
+            return Response({"detail": "email de destino inválido."}, status=400)
+        if len(subject) > 200:
+            return Response({"detail": "subject demasiado largo."}, status=400)
+
+        from apps.integrations.email_sender import get_sender, NullSender, EmailSendError
+
+        admin = get_admin_user() or request.user
+        sender = get_sender(admin)
+        if isinstance(sender, NullSender):
+            return Response({"detail": "Proveedor de correo no configurado."}, status=503)
+
+        from_addr = (admin.from_email or "").strip()
+        try:
+            msg_id = sender.send(
+                to_email=to_addr,
+                to_name="",
+                from_name=admin.from_name or "MailerUp",
+                from_email=from_addr,
+                subject=subject,
+                html=html,
+            )
+        except EmailSendError as exc:
+            return Response({"detail": str(exc)}, status=502)
+        except Exception as exc:
+            return Response({"detail": f"Error inesperado: {exc.__class__.__name__}"}, status=502)
+
+        if not msg_id:
+            return Response({"detail": "El proveedor no confirmó el envío."}, status=502)
+
+        return Response({"detail": "enviado", "message_id": msg_id}, status=200)
 
 
 # --- Cookie-based JWT auth --------------------------------------------------

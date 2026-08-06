@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.urls import path, include
-from apps.accounts.views import CookieTokenObtainView, CookieTokenRefreshView, CookieTokenLogoutView
+from apps.accounts.views import (
+    CookieTokenObtainView, CookieTokenRefreshView, CookieTokenLogoutView, TransactionalSendView,
+)
 from apps.analytics.views import (
     UnsubscribeView, TrackOpenView, TrackClickView,
     TrackAutoOpenView, TrackAutoClickView,
@@ -29,6 +31,9 @@ urlpatterns = [
     path('api/auth/', include('apps.accounts.urls')),
     # External API-key endpoint: crea suscriptores con Authorization: Bearer <key>
     path('api/public/subscribers/', PublicAddSubscriberView.as_view(), name='public-add-subscriber'),
+    # External API-key endpoint: envío transaccional puntual (magic-link, reset de
+    # contraseña...) para apps de terceros como onepage. Bearer <key>.
+    path('api/transactional/send/', TransactionalSendView.as_view(), name='transactional-send'),
     # Apps
     path('api/zonas/', include('apps.zonas.urls')),
     path('api/subscribers/', include('apps.subscribers.urls')),
