@@ -98,6 +98,8 @@ class SMTPSender(BaseEmailSender):
         from email.message import EmailMessage
         from email.utils import formataddr, make_msgid, formatdate
 
+        from apps.integrations.html_text import html_a_texto
+
         if not self.host:
             raise EmailSendError("Falta el host SMTP en ajustes.")
         if not from_email and not self.user:
@@ -129,7 +131,9 @@ class SMTPSender(BaseEmailSender):
         if list_unsubscribe_url:
             msg["List-Unsubscribe"] = f"<{list_unsubscribe_url}>"
             msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-        msg.set_content("Tu cliente de correo no soporta HTML.")
+        # La parte de texto se deriva del HTML: si no se parecen, SpamAssassin
+        # aplica MPART_ALT_DIFF y resta puntos de entregabilidad.
+        msg.set_content(html_a_texto(html))
         msg.add_alternative(html, subtype="html")
 
         try:
