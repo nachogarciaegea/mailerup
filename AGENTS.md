@@ -42,8 +42,9 @@ rsync -az --delete frontend/dist/ usuario@vps:/opt/mailerup/frontend/dist/
 | `campaigns`    | CRUD campañas, send/schedule/pause/resume/duplicate, A/B, exclusiones, scheduler + recursos  |
 | `analytics`    | Tracking open/click (campañas y automatizaciones) + unsubscribe firmado, KPIs, entregabilidad|
 | `automations`  | Secuencias por formulario: pasos, enrolamientos, envíos y métricas por paso                  |
-| `integrations` | `SMTPSender`, `BrevoSender`, `SendGridSender`, `NullSender` (`get_sender`)                    |
+| `integrations` | `SMTPSender`, `BrevoSender`, `SendGridSender`, `NullSender` (`get_sender`) + `POST /api/transactional/send/` (correo suelto por API key, para apps externas sin salida SMTP; el remitente sale de la zona de la key si la tiene) |
 | `forms`        | Formularios de suscripción (label `subscription_forms`) + doble opt-in / verificación        |
+| `zonas`        | Zonas (proyectos de newsletter/remitente independientes bajo el mismo owner)                 |
 
 **Inquilino compartido**: los datos cuelgan del primer admin (`get_admin_user()`); los usuarios autenticados comparten suscriptores/campañas (intencionado).
 

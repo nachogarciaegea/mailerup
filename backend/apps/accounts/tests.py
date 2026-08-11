@@ -47,7 +47,9 @@ class TransactionalSendZonaTests(APITestCase):
 
     def test_key_sin_zona_usa_remitente_del_admin(self):
         fake = _FakeSender()
-        with patch("apps.integrations.email_sender.get_sender", return_value=fake):
+        # La vista importa get_sender con `from .email_sender import get_sender`,
+        # así que hay que parchear el nombre YA IMPORTADO en views, no el módulo origen.
+        with patch("apps.integrations.views.get_sender", return_value=fake):
             resp = self._post(self.raw_sin_zona)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(fake.calls[0]["from_email"], "admin@global.test")
@@ -55,7 +57,7 @@ class TransactionalSendZonaTests(APITestCase):
 
     def test_key_con_zona_usa_remitente_de_la_zona(self):
         fake = _FakeSender()
-        with patch("apps.integrations.email_sender.get_sender", return_value=fake):
+        with patch("apps.integrations.views.get_sender", return_value=fake):
             resp = self._post(self.raw_con_zona)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(fake.calls[0]["from_email"], "no-responder@defenfy.com")
@@ -67,7 +69,7 @@ class TransactionalSendZonaTests(APITestCase):
 
     def test_cuerpo_incompleto_se_rechaza(self):
         fake = _FakeSender()
-        with patch("apps.integrations.email_sender.get_sender", return_value=fake):
+        with patch("apps.integrations.views.get_sender", return_value=fake):
             resp = self._post(self.raw_con_zona, html="")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(fake.calls, [])

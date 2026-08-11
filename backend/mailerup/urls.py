@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.urls import path, include
 from apps.accounts.views import (
-    CookieTokenObtainView, CookieTokenRefreshView, CookieTokenLogoutView, TransactionalSendView,
+    CookieTokenObtainView, CookieTokenRefreshView, CookieTokenLogoutView,
 )
 from apps.analytics.views import (
     UnsubscribeView, TrackOpenView, TrackClickView,
@@ -10,6 +10,7 @@ from apps.analytics.views import (
 from apps.forms.views import SubscribeView, VerifySubscriptionView
 from apps.campaigns.views import serve_resource
 from apps.subscribers.views import PublicAddSubscriberView
+from apps.integrations.views import TransactionalSendView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -32,7 +33,9 @@ urlpatterns = [
     # External API-key endpoint: crea suscriptores con Authorization: Bearer <key>
     path('api/public/subscribers/', PublicAddSubscriberView.as_view(), name='public-add-subscriber'),
     # External API-key endpoint: envío transaccional puntual (magic-link, reset de
-    # contraseña...) para apps de terceros como onepage. Bearer <key>.
+    # contraseña...) para apps de terceros como onepage o Defenfy. Bearer <key>.
+    # La vista vive en apps.integrations.views; el remitente sale de la zona de
+    # la key si la tiene, y si no, del admin compartido.
     path('api/transactional/send/', TransactionalSendView.as_view(), name='transactional-send'),
     # Apps
     path('api/zonas/', include('apps.zonas.urls')),
