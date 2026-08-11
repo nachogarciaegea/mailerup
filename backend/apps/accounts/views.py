@@ -300,7 +300,19 @@ class ApiKeyListCreateView(generics.ListCreateAPIView):
         # Keys belong to the shared admin owner (data ownership stays via get_admin_user()).
         owner = get_admin_user() or request.user
         name = (request.data.get("name") or "").strip()[:100]
-        key, raw = ApiKey.generate(user=owner, name=name)
+
+        zona = None
+        zona_id = request.data.get("zona")
+        if zona_id:
+            from apps.zonas.models import Zona
+
+            # Acotado al propietario, igual que subscriber_list en CampaignSerializer:
+            # sin esto, cualquier id de zona ajena colaría (CWE-639).
+            zona = Zona.objects.filter(pk=zona_id, user=owner).first()
+            if zona is None:
+                return Response({"detail": "Zona no encontrada."}, status=status.HTTP_400_BAD_REQUEST)
+
+        key, raw = ApiKey.generate(user=owner, name=name, zona=zona)
         data = ApiKeySerializer(key).data
         data["key"] = raw  # shown ONCE; never retrievable again
         return Response(data, status=status.HTTP_201_CREATED)
@@ -475,12 +487,23 @@ class TransactionalSendView(APIView):
         if isinstance(sender, NullSender):
             return Response({"detail": "Proveedor de correo no configurado."}, status=503)
 
-        from_addr = (admin.from_email or "").strip()
+        # El transporte SMTP sigue siendo el único y global del admin (igual que
+        # en las campañas por zona, ver apps/zonas/models.py): lo que cambia por
+        # zona es solo la identidad del remitente. La key de onepage no tiene
+        # zona asignada y sigue usando el remitente único de siempre.
+        zona = getattr(request.auth, "zona", None)
+        if zona is not None and zona.from_email:
+            from_name = zona.from_name or admin.from_name or "MailerUp"
+            from_addr = zona.from_email.strip()
+        else:
+            from_name = admin.from_name or "MailerUp"
+            from_addr = (admin.from_email or "").strip()
+
         try:
             msg_id = sender.send(
                 to_email=to_addr,
                 to_name="",
-                from_name=admin.from_name or "MailerUp",
+                from_name=from_name,
                 from_email=from_addr,
                 subject=subject,
                 html=html,

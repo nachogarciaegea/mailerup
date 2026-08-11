@@ -238,18 +238,57 @@ async def delete_user(user_id: int) -> Any:
 
 
 @mcp.tool()
+async def list_zonas() -> Any:
+    """[admin] Lista las zonas (proyectos de newsletter/remitente independientes
+    bajo el mismo admin). Cada una trae su `id`, `from_name`, `from_email`, etc.
+    Úsalo para obtener el `zona_id` que pide `create_api_key`."""
+    return _as_listing(await _collect("/api/zonas/"))
+
+
+@mcp.tool()
+async def create_zona(
+    name: str,
+    from_name: str | None = None,
+    from_email: str | None = None,
+    reply_to: str | None = None,
+) -> Any:
+    """[admin] Crea una zona (marca/proyecto de newsletter independiente):
+    remitente propio, suscriptores y campañas separados del resto. El
+    transporte SMTP sigue siendo el único global (`.env`); solo cambia la
+    identidad del remitente."""
+    payload: dict[str, Any] = {"name": name}
+    if from_name is not None:
+        payload["from_name"] = from_name
+    if from_email is not None:
+        payload["from_email"] = from_email
+    if reply_to is not None:
+        payload["reply_to"] = reply_to
+    return await client().post("/api/zonas/", json=payload)
+
+
+@mcp.tool()
 async def list_api_keys() -> Any:
-    """[admin] Lista TODAS las API keys del endpoint externo de alta de suscriptores."""
+    """[admin] Lista TODAS las API keys (alta de suscriptores y envío transaccional),
+    con la zona a la que está asignada cada una si tiene (`zona`, `zona_nombre`)."""
     return _as_listing(await _collect("/api/auth/api-keys/"))
 
 
 @mcp.tool()
-async def create_api_key(name: str) -> Any:
-    """[admin] Crea una API key para `POST /api/public/subscribers/`.
+async def create_api_key(name: str, zona_id: str | None = None) -> Any:
+    """[admin] Crea una API key para `POST /api/public/subscribers/` (alta de
+    suscriptores) y `POST /api/transactional/send/` (envío transaccional puntual).
+
+    `zona_id` (opcional, UUID de una zona propia — ver `list_zonas`): si se indica,
+    el endpoint transaccional usará el remitente (`from_name`/`from_email`) de esa
+    zona en vez del remitente único del admin. Sin zona, sigue funcionando como
+    siempre (remitente global).
 
     ⚠️ La clave en claro se devuelve UNA sola vez (campo `key`); guárdala, no se
     puede recuperar después (solo se almacena su hash)."""
-    return await client().post("/api/auth/api-keys/", json={"name": name})
+    payload: dict[str, Any] = {"name": name}
+    if zona_id:
+        payload["zona"] = zona_id
+    return await client().post("/api/auth/api-keys/", json=payload)
 
 
 @mcp.tool()

@@ -225,9 +225,17 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class ApiKeySerializer(serializers.ModelSerializer):
     """Read serializer for API keys. NEVER exposes `hashed_key` nor the raw key
-    (the raw value is only returned once, injected by the create view)."""
+    (the raw value is only returned once, injected by the create view).
+
+    `zona` es de solo lectura aquí: la vista de creación (ApiKeyListCreateView)
+    la resuelve a mano contra `Zona.objects.filter(user=owner)` antes de llamar
+    a `ApiKey.generate()`, con el mismo aislamiento por propietario que
+    `CampaignSerializer.subscriber_list` (evita IDOR, CWE-639) — no hace falta
+    duplicarlo aquí como PrimaryKeyRelatedField editable."""
+
+    zona_nombre = serializers.CharField(source="zona.name", read_only=True, default=None)
 
     class Meta:
         model = ApiKey
-        fields = ("id", "name", "prefix", "is_active", "created_at", "last_used_at")
+        fields = ("id", "name", "prefix", "is_active", "created_at", "last_used_at", "zona", "zona_nombre")
         read_only_fields = fields

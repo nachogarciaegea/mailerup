@@ -114,6 +114,13 @@ class ApiKey(models.Model):
     prefix = models.CharField(max_length=12, db_index=True)  # primeros caracteres del key, solo para mostrar
     hashed_key = models.CharField(max_length=64, unique=True)  # sha256 hex del key completo
     is_active = models.BooleanField(default=True)            # revocar = poner False
+    # Zona cuyo remitente (from_name/from_email/reply_to) usa el endpoint
+    # transaccional (/api/transactional/send/) para las llamadas con esta key.
+    # Nula = usa el remitente único del admin, para no romper keys ya emitidas
+    # antes de que existiera este campo (p.ej. la de onepage/Focus Funnel).
+    zona = models.ForeignKey(
+        "zonas.Zona", null=True, blank=True, on_delete=models.SET_NULL, related_name="api_keys"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
 
@@ -124,7 +131,7 @@ class ApiKey(models.Model):
         return f"{self.name or 'API key'} ({self.prefix}…)"
 
     @classmethod
-    def generate(cls, user, name=""):
+    def generate(cls, user, name="", zona=None):
         """Create an ApiKey and return (instance, raw_key). raw_key is only
         available here — it is never recoverable afterwards."""
         raw = secrets.token_urlsafe(32)
@@ -133,5 +140,6 @@ class ApiKey(models.Model):
             name=name,
             prefix=raw[:8],
             hashed_key=hash_api_key(raw),
+            zona=zona,
         )
         return instance, raw
